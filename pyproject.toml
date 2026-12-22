@@ -1,0 +1,40 @@
+[build-system]
+requires = ["maturin>=1.9.4,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "sadeh"
+version = "0.1.0"
+description = "Express-style Python backend framework powered by a Rust-native HTTP core."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Rust",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "maturin>=1.9.4,<2.0"]
+s3 = ["boto3>=1.28"]
+cloudinary = ["cloudinary>=1.36"]
+redis = ["redis>=5.0"]
+all = ["boto3>=1.28", "cloudinary>=1.36", "redis>=5.0"]
+
+[tool.maturin]
+manifest-path = "crates/sadeh-py/Cargo.toml"
+python-source = "python"
+module-name = "sadeh._core"
+bindings = "pyo3"
+strip = true
+exclude = ["**/__pycache__/**", "**/*.pyc"]

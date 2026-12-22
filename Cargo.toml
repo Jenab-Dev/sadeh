@@ -1,0 +1,48 @@
+# Sadeh workspace root
+[workspace]
+resolver = "2"
+members = [
+    "crates/sadeh-core",
+    "crates/sadeh-py",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.85"
+
+[workspace.dependencies]
+argon2 = { version = "0.5", features = ["std"] }
+base64 = "0.22"
+brotli = "9"
+bytes = "1"
+ed25519-dalek = "2"
+flate2 = "1"
+futures-core = "0.3"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+getrandom = "0.4"
+hmac = "0.12"
+http = "1"
+http-body = "1"
+http-body-util = "0.1"
+httpdate = "1"
+hyper = { version = "1", features = ["server", "http1", "http2"] }
+hyper-tungstenite = "0.30"
+hyper-util = { version = "0.1", features = ["server", "server-auto", "server-graceful", "http1", "http2", "tokio"] }
+mime_guess = "2"
+multer = "3.1"
+pyo3 = { version = "0.30.1", features = ["macros"] }
+serde = "1"
+serde_json = "1"
+sha2 = "0.10"
+smallvec = "1"
+subtle = "2.6"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "sync", "time", "macros", "fs", "io-util"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = 3
+strip = "symbols"
