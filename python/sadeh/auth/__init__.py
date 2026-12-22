@@ -5,12 +5,15 @@ from __future__ import annotations
 import os
 import threading
 import time
-from typing import Any, Iterable, Protocol
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Iterable, Protocol
 
 from sadeh._native import load_native
 from sadeh.cookies import unsign_cookie
 from sadeh.errors import SadehError
 from sadeh.middleware import parse_duration
+
+if TYPE_CHECKING:
+    from sadeh._core import Request, Response
 
 
 class AuthError(SadehError, ValueError):
@@ -296,7 +299,7 @@ def require_auth(
     issuer: str | None = None,
     audience: str | None = None,
     leeway: int = 0,
-):
+) -> Callable[[Request, Response, Callable[[], Awaitable[Any]]], Awaitable[Any]]:
     """Middleware verifying a Bearer JWT (or auth cookie) and attaching `req.user`."""
 
     async def _auth_middleware(req, res, next):
@@ -334,7 +337,9 @@ def require_auth(
     return _auth_middleware
 
 
-def require_role(*roles: str, claim: str = "role"):
+def require_role(
+    *roles: str, claim: str = "role"
+) -> Callable[[Request, Response, Callable[[], Awaitable[Any]]], Awaitable[Any]]:
     """RBAC middleware requiring `req.user` to possess at least one allowed role."""
     allowed = frozenset(roles)
     if not allowed:

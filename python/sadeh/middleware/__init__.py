@@ -10,9 +10,12 @@ from __future__ import annotations
 import hmac
 import re
 from dataclasses import dataclass
-from typing import Any, Iterable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Iterable
 
 from sadeh._native import load_native
+
+if TYPE_CHECKING:
+    from sadeh._core import Request, Response
 
 _SIZE_PATTERN = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(b|kb|mb|gb|kib|mib|gib)?\s*$", re.IGNORECASE)
 _SIZE_UNITS = {
@@ -287,7 +290,7 @@ def csrf(
     header_name: str = "X-CSRF-Token",
     secure: bool = True,
     same_site: str = "Lax",
-):
+) -> Callable[[Request, Response, Callable[[], Awaitable[Any]]], Awaitable[Any]]:
     """Double-submit cookie CSRF protection middleware for state-changing requests.
 
     Sets a CSPRNG CSRF cookie on safe requests (`GET`/`HEAD`/`OPTIONS`) if absent,

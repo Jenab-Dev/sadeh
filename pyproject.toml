@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "sadeh"
-version = "0.1.1"
+version = "0.1.3"
 description = "Express-style Python backend framework powered by a Rust-native HTTP core."
 readme = "README.md"
 license = { text = "MIT" }

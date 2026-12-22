@@ -3,21 +3,28 @@
 from __future__ import annotations
 
 import inspect
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 from sadeh._native import load_native
 from sadeh.middleware import NativeMiddleware
 from sadeh.openapi import generate_openapi
 from sadeh.router import (
+    ErrorHandler,
     Handler,
+    MiddlewareHandler,
     MiddlewareRecord,
     RouteItem,
     RouteRecord,
     Router,
+    WebSocketAuthHandler,
+    WebSocketHandler,
     WebSocketRecord,
     normalize_path,
 )
 from sadeh.uploads import UploadSpec
+
+if TYPE_CHECKING:
+    from sadeh._core import ServerHandle
 
 
 def _validate_positive_int(name: str, value: int) -> int:
@@ -40,7 +47,7 @@ def _validate_port(port: int) -> None:
 class ManagedServerHandle:
     """Wraps native `ServerHandle` to run `on_shutdown` lifecycle hooks cleanly."""
 
-    def __init__(self, native_handle: Any, shutdown_hooks: list[Callable[[], Any]]) -> None:
+    def __init__(self, native_handle: ServerHandle, shutdown_hooks: list[Callable[[], Any]]) -> None:
         self._native = native_handle
         self._shutdown_hooks = shutdown_hooks
         self._stopped = False
@@ -146,15 +153,19 @@ class App:
     def websocket(
         self,
         path: str,
-        handler: Handler,
+        handler: WebSocketHandler,
         *,
-        auth: Handler | None = None,
+        auth: WebSocketAuthHandler | None = None,
     ) -> App:
         """Register a WebSocket endpoint without decorators."""
         self._router.websocket(path, handler, auth=auth)
         return self
 
-    def use(self, prefix_or_item: str | Router | NativeMiddleware | Handler, *items: Any) -> App:
+    def use(
+        self,
+        prefix_or_item: str | Router | NativeMiddleware | MiddlewareHandler | Handler,
+        *items: Router | NativeMiddleware | MiddlewareHandler | Handler,
+    ) -> App:
         """Register built-in Rust middleware, custom Python middleware, or a `Router`."""
         self._router.use(prefix_or_item, *items)
         return self
@@ -166,7 +177,7 @@ class App:
         plugin(self, **options)
         return self
 
-    def on_error(self, handler: Callable[[BaseException, Any, Any], Any]) -> App:
+    def on_error(self, handler: ErrorHandler) -> App:
         """Register a custom error handler `(err, req, res)` (sync or async)."""
         if not callable(handler):
             raise TypeError(f"error handler must be callable (got {type(handler).__name__})")
@@ -288,9 +299,20 @@ class App:
         port: int = 3000,
         host: str = "127.0.0.1",
         callback: Callable[[], Any] | None = None,
+        *,
+        reload: bool = False,
     ) -> None:
-        """Start the Rust HTTP/WebSocket server and block until graceful shutdown."""
+        """Start the Rust HTTP/WebSocket server and block until graceful shutdown.
+
+        Set `reload=True` during development to auto-restart whenever `.py` files change.
+        """
         _validate_port(port)
+        if reload:
+            from sadeh.reloader import is_reload_child, run_with_reloader
+
+            if not is_reload_child():
+                run_with_reloader()
+                return
         native = self._build_native_app()
         for hook in self._startup_hooks:
             hook()

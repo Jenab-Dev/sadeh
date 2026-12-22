@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import inspect
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from sadeh.errors import InvalidRouteError
 from sadeh.middleware import NativeMiddleware
 from sadeh.uploads import UploadSpec
 
-Handler = Callable[..., Any]
+if TYPE_CHECKING:
+    from sadeh._core import Request, Response, WebSocket
+
+NextFunc = Callable[[], Awaitable[Any]]
+RouteHandler = Callable[["Request", "Response"], Any]
+MiddlewareHandler = Callable[["Request", "Response", NextFunc], Any]
+WebSocketHandler = Callable[["WebSocket"], Awaitable[Any]]
+WebSocketAuthHandler = Callable[["Request"], Any]
+ErrorHandler = Callable[[BaseException, "Request", "Response"], Any]
+
+Handler = RouteHandler | MiddlewareHandler | Callable[..., Any]
 RouteItem = Handler | UploadSpec
 
 _SUPPORTED_METHODS = frozenset(
@@ -241,9 +251,9 @@ class Router:
     def websocket(
         self,
         path: str,
-        handler: Handler,
+        handler: WebSocketHandler,
         *,
-        auth: Handler | None = None,
+        auth: WebSocketAuthHandler | None = None,
     ) -> Router:
         """Register a WebSocket endpoint without decorators.
 
@@ -264,7 +274,11 @@ class Router:
         )
         return self
 
-    def use(self, prefix_or_item: str | Router | NativeMiddleware | Handler, *items: Any) -> Router:
+    def use(
+        self,
+        prefix_or_item: str | Router | NativeMiddleware | MiddlewareHandler | Handler,
+        *items: Router | NativeMiddleware | MiddlewareHandler | Handler,
+    ) -> Router:
         """Mount a nested `Router` or attach native/custom middleware."""
         if isinstance(prefix_or_item, str):
             prefix = normalize_path(prefix_or_item)

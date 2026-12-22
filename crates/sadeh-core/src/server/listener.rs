@@ -158,6 +158,7 @@ pub async fn serve_full<A: HandlerAdapter>(
                         let msg = err.to_string();
                         if !msg.contains("incomplete message")
                             && !msg.contains("connection closed")
+                            && !msg.contains("read header from client timeout")
                         {
                             eprintln!("[sadeh] connection error from {remote_addr}: {msg}");
                         }
