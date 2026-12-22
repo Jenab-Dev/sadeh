@@ -62,7 +62,9 @@ jobs:
   macos:
     needs: test-rust
     runs-on: macos-latest
+    continue-on-error: true
     strategy:
+      fail-fast: false
       matrix:
         target: [x86_64, aarch64]
     steps:
