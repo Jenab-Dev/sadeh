@@ -11,7 +11,7 @@ from sadeh.router import Router
 from sadeh.static import static
 from sadeh.uploads import upload
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "App",
