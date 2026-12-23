@@ -25,6 +25,7 @@ from sadeh.uploads import UploadSpec
 
 if TYPE_CHECKING:
     from sadeh._core import ServerHandle
+    from sadeh.rooms import Room
 
 
 def _validate_positive_int(name: str, value: int) -> int:
@@ -160,6 +161,22 @@ class App:
         """Register a WebSocket endpoint without decorators."""
         self._router.websocket(path, handler, auth=auth)
         return self
+
+    def room(
+        self,
+        path: str,
+        *,
+        auth: WebSocketAuthHandler | None = None,
+        room_param: str = "room",
+        default_room: str = "general",
+    ) -> Room:
+        """Create a dead-simple WebSocket room (`chat = app.room('/ws/:room')`)."""
+        return self._router.room(
+            path,
+            auth=auth,
+            room_param=room_param,
+            default_room=default_room,
+        )
 
     def use(
         self,

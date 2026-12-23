@@ -58,8 +58,7 @@ class Request:
     def cookies(self) -> dict[str, str]: ...
     @property
     def raw_body(self) -> bytes: ...
-    @property
-    def body(self) -> Any: ...
+    body: Any
     @property
     def file(self) -> UploadedFile | None: ...
     @property
@@ -96,6 +95,22 @@ class Response:
 
     def json(self, data: Any) -> Response:
         """Serialize `data` as JSON using Rust `serde_json` and send the response."""
+        ...
+
+    def ok(self, data: Any) -> Response:
+        """Send a `200 OK` JSON response."""
+        ...
+
+    def created(self, data: Any) -> Response:
+        """Send a `201 Created` JSON response."""
+        ...
+
+    def html(self, markup: str) -> Response:
+        """Send an HTML response (`text/html; charset=utf-8`)."""
+        ...
+
+    def error(self, status_or_message: int | str, message: str | None = None) -> Response:
+        """Send a JSON error response: `res.error(404, 'Not found')` or `res.error('Bad input')`."""
         ...
 
     def send(self, data: str | bytes | bytearray | dict[str, Any] | list[Any]) -> Response:

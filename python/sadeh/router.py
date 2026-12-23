@@ -12,6 +12,7 @@ from sadeh.uploads import UploadSpec
 
 if TYPE_CHECKING:
     from sadeh._core import Request, Response, WebSocket
+    from sadeh.rooms import Room
 
 NextFunc = Callable[[], Awaitable[Any]]
 RouteHandler = Callable[["Request", "Response"], Any]
@@ -273,6 +274,24 @@ class Router:
             WebSocketRecord(path=normalize_path(path), handler=handler, auth=auth)
         )
         return self
+
+    def room(
+        self,
+        path: str,
+        *,
+        auth: WebSocketAuthHandler | None = None,
+        room_param: str = "room",
+        default_room: str = "general",
+    ) -> Room:
+        """Register a simple event-based WebSocket room (`chat.on('message', fn)`)."""
+        from sadeh.rooms import Room
+
+        norm_path = normalize_path(path)
+        rm = Room(norm_path, room_param=room_param, default_room=default_room, auth=auth)
+        self._ws_routes.append(
+            WebSocketRecord(path=norm_path, handler=rm._build_ws_handler(), auth=auth)
+        )
+        return rm
 
     def use(
         self,

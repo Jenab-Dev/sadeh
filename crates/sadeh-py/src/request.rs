@@ -307,6 +307,13 @@ impl PyRequest {
         Ok(parsed)
     }
 
+    #[setter]
+    fn set_body(&self, value: Py<PyAny>) {
+        let mut guard = self.cache.lock().unwrap();
+        guard.body = Some(value);
+        guard.body_loaded = true;
+    }
+
     /// First uploaded file handle (for single-file routes), or `None`.
     #[getter]
     fn file(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {

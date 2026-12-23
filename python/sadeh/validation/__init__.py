@@ -281,9 +281,150 @@ class _FieldsNamespace:
 
 fields = _FieldsNamespace()
 
+
+def parse_rule(rule: str | Field) -> Field:
+    """Convert a shorthand rule string like `'string|min:2|max:80'`, `'email'`, or `'int|min:18|optional'`
+    into a `Field` instance. Already-built `Field` objects pass through unchanged.
+    """
+    if isinstance(rule, Field):
+        return rule
+    if not isinstance(rule, str) or not rule.strip():
+        raise TypeError(f"validation rule must be a non-empty string or Field (got {rule!r})")
+
+    raw = rule.strip()
+    optional = False
+    if raw.endswith("?"):
+        optional = True
+        raw = raw[:-1].strip()
+
+    parts = [p.strip() for p in raw.split("|") if p.strip()]
+    first = parts[0]
+    if first.lower().startswith(("oneof:", "choices:", "in:")):
+        base = "string"
+        modifier_parts = parts
+    else:
+        base = first.lower()
+        modifier_parts = parts[1:]
+    kwargs: dict[str, Any] = {"required": not optional}
+    min_val: float | None = None
+    max_val: float | None = None
+    pattern: str | None = None
+    trim = False
+
+    for token in modifier_parts:
+        low = token.lower()
+        if low == "optional":
+            kwargs["required"] = False
+        elif low == "required":
+            kwargs["required"] = True
+        elif low == "nullable":
+            kwargs["nullable"] = True
+        elif low == "trim":
+            trim = True
+        elif ":" in token:
+            k, v = token.split(":", 1)
+            key = k.strip().lower()
+            val = v.strip()
+            if key == "min":
+                min_val = float(val) if "." in val else int(val)
+            elif key == "max":
+                max_val = float(val) if "." in val else int(val)
+            elif key in {"oneof", "choices", "in"}:
+                kwargs["choices"] = [item.strip() for item in val.split(",") if item.strip()]
+            elif key in {"regex", "pattern"}:
+                pattern = val
+            elif key == "default":
+                if base in {"int", "integer"}:
+                    kwargs["default"] = int(val)
+                elif base in {"number", "float"}:
+                    kwargs["default"] = float(val)
+                elif base in {"bool", "boolean"}:
+                    kwargs["default"] = val.lower() in {"true", "1", "yes"}
+                else:
+                    kwargs["default"] = val
+            else:
+                raise ValueError(f"unknown validation modifier '{token}' in rule {rule!r}")
+        else:
+            raise ValueError(f"unknown validation modifier '{token}' in rule {rule!r}")
+
+    if base in {"string", "str"}:
+        return StringField(
+            min_length=int(min_val) if min_val is not None else None,
+            max_length=int(max_val) if max_val is not None else None,
+            pattern=pattern,
+            trim=trim,
+            **kwargs,
+        )
+    if base == "email":
+        return EmailField(
+            min_length=int(min_val) if min_val is not None else None,
+            max_length=int(max_val) if max_val is not None else None,
+            **kwargs,
+        )
+    if base in {"int", "integer"}:
+        return IntegerField(
+            min=int(min_val) if min_val is not None else None,
+            max=int(max_val) if max_val is not None else None,
+            **kwargs,
+        )
+    if base in {"number", "float"}:
+        return NumberField(min=min_val, max=max_val, **kwargs)
+    if base in {"bool", "boolean"}:
+        return BooleanField(**kwargs)
+    if base in {"array", "list"}:
+        return ArrayField(
+            min_length=int(min_val) if min_val is not None else None,
+            max_length=int(max_val) if max_val is not None else None,
+            **kwargs,
+        )
+    raise ValueError(
+        f"unknown validation type '{base}' in rule {rule!r} "
+        "(expected string, email, int, number, bool, or array)"
+    )
+
+
+def build_schema(rules: Schema | dict[str, Field | str], *, strip_unknown: bool = True) -> Schema:
+    """Build a `Schema` from an existing `Schema` or a dict of shorthand strings / `Field`s."""
+    if isinstance(rules, Schema):
+        return rules
+    if not isinstance(rules, dict):
+        raise TypeError(f"validate() expects a Schema or dict of rules (got {type(rules).__name__})")
+    compiled = {name: parse_rule(rule) for name, rule in rules.items()}
+    return Schema(compiled, strip_unknown=strip_unknown)
+
+
+def validate(
+    rules: Schema | dict[str, Field | str],
+    *,
+    strip_unknown: bool = True,
+):
+    """Route middleware that validates `req.body` and automatically returns `400` on errors.
+
+    Example:
+        app.post("/register", validate({
+            "email": "email",
+            "password": "string|min:8",
+            "age": "int|min:18|optional",
+        }), register)
+    """
+    schema = build_schema(rules, strip_unknown=strip_unknown)
+
+    async def _validate_middleware(req, res, next):
+        try:
+            req.body = schema.validate(req.body)
+        except ValidationError as exc:
+            return res.status(400).json(exc.to_dict())
+        await next()
+
+    return _validate_middleware
+
+
 __all__ = [
     "Schema",
     "fields",
+    "validate",
+    "build_schema",
+    "parse_rule",
     "Field",
     "StringField",
     "EmailField",

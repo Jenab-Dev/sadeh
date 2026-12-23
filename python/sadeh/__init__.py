@@ -3,12 +3,15 @@
 from typing import TYPE_CHECKING
 
 from sadeh.app import App, ManagedServerHandle
+from sadeh.auth import auth, oauth
 from sadeh.errors import (
     InvalidRouteError,
     NativeExtensionNotBuiltError,
     ResponseAlreadySentError,
     SadehError,
 )
+from sadeh.jobs import task
+from sadeh.rooms import Room, RoomSocket
 from sadeh.router import (
     ErrorHandler,
     MiddlewareHandler,
@@ -20,6 +23,7 @@ from sadeh.router import (
 )
 from sadeh.static import static
 from sadeh.uploads import upload
+from sadeh.validation import validate
 
 if TYPE_CHECKING:
     from sadeh._core import Request, Response, UploadedFile, WebSocket
@@ -32,7 +36,7 @@ else:
         UploadedFile = None  # type: ignore[assignment,misc]
         WebSocket = None  # type: ignore[assignment,misc]
 
-__version__ = "0.1.3"
+__version__ = "0.2.0"
 
 __all__ = [
     "App",
@@ -42,6 +46,8 @@ __all__ = [
     "Response",
     "UploadedFile",
     "WebSocket",
+    "Room",
+    "RoomSocket",
     "NextFunc",
     "RouteHandler",
     "MiddlewareHandler",
@@ -50,6 +56,10 @@ __all__ = [
     "ErrorHandler",
     "static",
     "upload",
+    "validate",
+    "auth",
+    "oauth",
+    "task",
     "SadehError",
     "InvalidRouteError",
     "NativeExtensionNotBuiltError",

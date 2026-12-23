@@ -240,6 +240,64 @@ impl PyResponse {
         Ok(slf)
     }
 
+    /// Send a `200 OK` JSON response.
+    fn ok<'py>(slf: Bound<'py, Self>, data: &Bound<'py, PyAny>) -> PyResult<Bound<'py, Self>> {
+        let slf = Self::status(slf, 200)?;
+        Self::json(slf, data)
+    }
+
+    /// Send a `201 Created` JSON response.
+    fn created<'py>(slf: Bound<'py, Self>, data: &Bound<'py, PyAny>) -> PyResult<Bound<'py, Self>> {
+        let slf = Self::status(slf, 201)?;
+        Self::json(slf, data)
+    }
+
+    /// Send an HTML response (`text/html; charset=utf-8`).
+    fn html<'py>(slf: Bound<'py, Self>, markup: &str) -> PyResult<Bound<'py, Self>> {
+        let mut guard = slf.get().state.lock().unwrap();
+        Self::ensure_not_sent(&guard)?;
+        if !guard.headers.contains_key(CONTENT_TYPE) {
+            guard.headers.insert(
+                CONTENT_TYPE,
+                HeaderValue::from_static("text/html; charset=utf-8"),
+            );
+        }
+        guard.body = CoreBody::Full(Bytes::copy_from_slice(markup.as_bytes()));
+        guard.sent = true;
+        drop(guard);
+        Ok(slf)
+    }
+
+    /// Send a JSON error response: `res.error(404, "Not found")` or `res.error("Bad input")` (400).
+    #[pyo3(signature = (status_or_message, message=None))]
+    fn error<'py>(
+        slf: Bound<'py, Self>,
+        status_or_message: &Bound<'py, PyAny>,
+        message: Option<String>,
+    ) -> PyResult<Bound<'py, Self>> {
+        let (code, msg) = if let Ok(s) = status_or_message.cast::<PyString>() {
+            (400u16, s.to_str()?.to_owned())
+        } else {
+            let code = status_or_message.extract::<u16>().map_err(|_| {
+                PyTypeError::new_err(
+                    "res.error() expects (status_code, message) or (message,)",
+                )
+            })?;
+            let text = message.unwrap_or_else(|| {
+                StatusCode::from_u16(code)
+                    .ok()
+                    .and_then(|st| st.canonical_reason())
+                    .unwrap_or("Error")
+                    .to_owned()
+            });
+            (code, text)
+        };
+        let slf = Self::status(slf, code)?;
+        let dict = PyDict::new(slf.py());
+        dict.set_item("error", msg)?;
+        Self::json(slf, dict.as_any())
+    }
+
     fn send<'py>(slf: Bound<'py, Self>, data: &Bound<'py, PyAny>) -> PyResult<Bound<'py, Self>> {
         Self::ensure_not_sent(&slf.get().state.lock().unwrap())?;
 

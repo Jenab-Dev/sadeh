@@ -481,4 +481,9 @@ __all__ = [
     "SessionStore",
     "InMemorySessionStore",
     "session",
+    "auth",
+    "oauth",
 ]
+
+from sadeh.auth.oauth import oauth  # noqa: E402
+from sadeh.auth.simple import auth  # noqa: E402
